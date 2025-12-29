@@ -92,23 +92,11 @@ async def main():
     main_log.info("Scheduler started, press Ctrl+C to exit...")
     
     try:
-        if cfg.notify_mode == "telegram":
-            while True:
-                try:
-                    await notification.telegram_start()
-                except Exception as e:
-                    main_log.exception(f"Error polling bot: {e}")
-                    await asyncio.sleep(3)
-                else:
-                    break
-        else:
-            await asyncio.Event().wait()
-    except asyncio.CancelledError:
-        raise
+        await notification.start()
     finally:
         main_log.info("Shutting down...")
         scheduler.shutdown()
-        await notification.telegram_stop()
+        await notification.stop()
 
 if __name__ == "__main__":
     try:

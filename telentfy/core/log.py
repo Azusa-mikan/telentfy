@@ -41,4 +41,4 @@ def get_plugin_logger(name: str | None = None) -> logging.Logger:
     return logging.getLogger(f"PLUGIN_{logger_name}")
 
 logging.getLogger("apscheduler").setLevel(logging.CRITICAL)
-logging.getLogger("httpx").setLevel(logging.DEBUG)
+logging.getLogger("httpx").setLevel(logging.ERROR)

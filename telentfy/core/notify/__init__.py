@@ -1,3 +1,5 @@
+import asyncio
+from typing import Callable, Any, Coroutine
 from telentfy.core.config import NotifyMode
 from telegram_markdown_converter import convert_markdown
 from .gotify import send_gotify_message
@@ -11,21 +13,28 @@ class Notification:
         self.chat_id: int | None = chat_id
         self.notify_token: str | None = notify_token
         self.url: str | None = url
+        self._daemon_event = asyncio.Event()
+        self._select_mode: dict[str, Callable[..., Coroutine[Any, Any, None]]] = {
+        "telegram": self._send_telegram_message,
+        "ntfy": self._send_ntfy_message,
+        "gotify": self._send_gotify_message,
+        }
 
-    async def telegram_start(self):
-        if self.mode == "telegram":
-            await bot.set_my_commands(commands)
-            await bot.polling()
-        else:
-            notify_log.warning("Telegram mode is not enabled.")
+    async def _telegram_start(self) -> None:
+        await bot.set_my_commands(commands)
+        while True:
+            try:
+                await bot.polling()
+            except Exception as e:
+                notify_log.exception(f"Error polling bot: {e}")
+                await asyncio.sleep(3)
+            else:
+                break
     
-    async def telegram_stop(self):
-        if self.mode == "telegram":
-            await bot.close_session() # 使用异步时，调用此方法，而不是 bot.stop_polling()
-        else:
-            pass
+    async def _telegram_stop(self) -> None:
+        await bot.close_session() # 使用异步时，调用此方法，而不是 bot.stop_polling()
     
-    async def _send_telegram_message(self, message: str):
+    async def _send_telegram_message(self, message: str) -> None:
         if not self.chat_id:
             notify_log.warning("Telegram chat ID is not set.")
             return
@@ -42,25 +51,31 @@ class Notification:
         else:
             return True
 
-    async def _send_ntfy_message(self, message: str):
+    async def _send_ntfy_message(self, message: str) -> None:
         if not self._check_url_token("ntfy"):
             return
         await send_ntfy_message(url=self.url, message=message, token=self.notify_token)  # type: ignore
     
-    async def _send_gotify_message(self, message: str):
+    async def _send_gotify_message(self, message: str) -> None:
         if not self._check_url_token("gotify"):
             return
         await send_gotify_message(url=self.url, message=message, token=self.notify_token) # type: ignore
     
-    _select_mode = {
-        "telegram": _send_telegram_message,
-        "ntfy": _send_ntfy_message,
-        "gotify": _send_gotify_message,
-    }
-    
-    async def send_notification(self, message: str):
+    async def send_notification(self, message: str) -> None:
         send_func = self._select_mode.get(self.mode)
         if send_func:
-            await send_func(self, message)
+            await send_func(message)
         else:
             notify_log.warning(f"Unknown notification mode: {self.mode}")
+
+    async def start(self) -> None:
+        if self.mode == "telegram":
+            await self._telegram_start()
+        else:
+            await self._daemon_event.wait()
+    
+    async def stop(self) -> None:
+        if self.mode == "telegram":
+            await self._telegram_stop()
+        else:
+            self._daemon_event.set()
