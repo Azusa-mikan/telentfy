@@ -2,12 +2,17 @@ import asyncio
 from typing import Callable, Any, Coroutine
 from telentfy.core.config import NotifyMode
 from telegram_markdown_converter import convert_markdown
+from telegram_text_splitter import split_markdown_into_chunks
 from .gotify import send_gotify_message
 from .telegrambot import bot, commands
 from .ntfy import send_ntfy_message
 from telentfy.core.log import notify_log
 
 class Notification:
+    """
+    参数都从环境变量中获取，但存到类里性能就会更好。
+    无需频繁从环境变量中获取，内存的速度永远是最快的。
+    """
     def __init__(self, mode: NotifyMode, chat_id: int | None = None, notify_token: str | None = None, url: str | None = None):
         self.mode: NotifyMode = mode
         self.chat_id: int | None = chat_id
@@ -15,9 +20,9 @@ class Notification:
         self.url: str | None = url
         self._daemon_event = asyncio.Event()
         self._select_mode: dict[str, Callable[..., Coroutine[Any, Any, None]]] = {
-        "telegram": self._send_telegram_message,
-        "ntfy": self._send_ntfy_message,
-        "gotify": self._send_gotify_message,
+            "telegram": self._send_telegram_message,
+            "ntfy": self._send_ntfy_message,
+            "gotify": self._send_gotify_message,
         }
 
     async def _telegram_start(self) -> None:
@@ -38,11 +43,13 @@ class Notification:
         if not self.chat_id:
             notify_log.warning("Telegram chat ID is not set.")
             return
-        await bot.send_message(
-            self.chat_id,
-            convert_markdown(message),
-            parse_mode="MarkdownV2"
-        )
+        msg = split_markdown_into_chunks(message)
+        for m in msg:
+            await bot.send_message(
+                self.chat_id,
+                convert_markdown(m),
+                parse_mode="MarkdownV2"
+            )
     
     def _check_url_token(self, mode: NotifyMode) -> bool:
         if not self.url or not self.notify_token:

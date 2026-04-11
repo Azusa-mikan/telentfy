@@ -45,6 +45,7 @@ def send_result(event):
         main_log.info(text)
     else:
         text = f"Job {event.job_id} Executed successfully\nResult: \n```\n{result}\n```"
+        main_log.info(f"Job {event.job_id} Executed successfully")
 
     loop = asyncio.get_running_loop()
     loop.create_task(

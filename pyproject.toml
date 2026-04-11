@@ -13,4 +13,5 @@ dependencies = [
     "pytelegrambotapi>=4.29.1",
     "python-dotenv>=1.2.1",
     "telegram-markdown-converter>=1.0.6",
+    "telegram-text-splitter>=0.1.1",
 ]
