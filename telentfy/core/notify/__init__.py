@@ -4,15 +4,12 @@ from telentfy.core.config import NotifyMode
 from telegram_markdown_converter import convert_markdown
 from telegram_text_splitter import split_markdown_into_chunks
 from .gotify import send_gotify_message
-from .telegrambot import bot, commands
 from .ntfy import send_ntfy_message
 from telentfy.core.log import notify_log
 
+# 删掉：from .telegrambot import bot, commands
+
 class Notification:
-    """
-    参数都从环境变量中获取，但存到类里性能就会更好。
-    无需频繁从环境变量中获取，内存的速度永远是最快的。
-    """
     def __init__(self, mode: NotifyMode, chat_id: int | None = None, notify_token: str | None = None, url: str | None = None):
         self.mode: NotifyMode = mode
         self.chat_id: int | None = chat_id
@@ -26,6 +23,7 @@ class Notification:
         }
 
     async def _telegram_start(self) -> None:
+        from .telegrambot import bot, commands  # ← 加在这里
         await bot.set_my_commands(commands)
         while True:
             try:
@@ -37,9 +35,11 @@ class Notification:
                 break
     
     async def _telegram_stop(self) -> None:
-        await bot.close_session() # 使用异步时，调用此方法，而不是 bot.stop_polling()
+        from .telegrambot import bot  # ← 加在这里
+        await bot.close_session()
     
     async def _send_telegram_message(self, message: str) -> None:
+        from .telegrambot import bot  # ← 加在这里
         if not self.chat_id:
             notify_log.warning("Telegram chat ID is not set.")
             return
@@ -61,12 +61,12 @@ class Notification:
     async def _send_ntfy_message(self, message: str) -> None:
         if not self._check_url_token("ntfy"):
             return
-        await send_ntfy_message(url=self.url, message=message, token=self.notify_token)  # type: ignore
-    
+        await send_ntfy_message(url=self.url, message=message, token=self.notify_token)
+
     async def _send_gotify_message(self, message: str) -> None:
         if not self._check_url_token("gotify"):
             return
-        await send_gotify_message(url=self.url, message=message, token=self.notify_token) # type: ignore
+        await send_gotify_message(url=self.url, message=message, token=self.notify_token)
     
     async def send_notification(self, message: str) -> None:
         send_func = self._select_mode.get(self.mode)
